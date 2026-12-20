@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+
+<!--
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# ORIGINAL WORK 2026 by Alexander Sasha Roth. Custom flange plate that sits between the
+# myCobot link6 flange and the gripper, and carries the RealSense D405 camera.
+-->
+
+<!--
+Flange plate frame (realsense_flange_link):
+  - origin: centre of the 9-hole gripper attachment cluster (LEGO attachments),
+            on the ARM-SIDE face of the plate
+  - +z:     through the plate thickness, toward the gripper (outward along the tool axis)
+  - +x:     along the length of the plate, toward the camera end
+
+The camera bolts to the 4-hole pattern (10 mm radius), which is center dist 57.5 mm from the gripper cluster
+centre along +x. The pattern has 4 holes so the camera can be mounted horizontally (hole
+pair along the plate length) or vertically (hole pair across the plate width).
+
+Mesh (STL, millimetres) -> link frame:
+  The STL's Y axis is the plate thickness and its origin is the centre of the 4-hole camera
+  pattern. The visual is rotated (roll 90 deg, yaw 180 deg): mesh +Y -> link +z,
+  mesh +X -> link -x, mesh +Z -> link +y. It is then shifted +57.5 mm in x, which puts the
+  gripper cluster (mesh x = 57.5 mm) on the link origin.
+
+Measured from the STL:
+  plate size       98 mm x 33 mm x 16 mm
+  plate in link    x from -16.5 mm to +81.5 mm, y +/-16.5 mm, z from 0 to 16 mm
+  camera pattern   centre at link x = +57.5 mm
+-->
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Global properties: visible to any file that includes this one -->
+  <xacro:property name="realsense_flange_thickness" value="0.016"/>
+  <!-- distance from the gripper cluster centre to the centre of the 4-hole camera pattern -->
+  <xacro:property name="realsense_flange_camera_site_x" value="0.0575"/>
+
+  <!-- parent: link to bolt the arm-side face to (e.g. link6_flange)
+       origin: pose of the flange link relative to parent (use the yaw to clock the plate) -->
+  <xacro:macro name="realsense_flange" params="parent prefix *origin">
+    <xacro:property name="M_PI" value="3.1415926535897931" />
+
+    <joint name="${prefix}realsense_flange_joint" type="fixed">
+      <xacro:insert_block name="origin" />
+      <parent link="${parent}"/>
+      <child link="${prefix}realsense_flange_link"/>
+    </joint>
+
+    <link name="${prefix}realsense_flange_link">
+      <visual>
+        <origin xyz="${realsense_flange_camera_site_x} 0 0" rpy="${M_PI/2} 0 ${M_PI}"/>
+        <geometry>
+          <mesh filename="file://$(find mycobot_description)/meshes/realsense_flange/visual/realsense_flange.stl" scale="0.001 0.001 0.001"/>
+        </geometry>
+        <material name="realsense_flange_material">
+          <color rgba="0.35 0.35 0.40 1.0"/>
+        </material>
+      </visual>
+
+      <!-- Simple box around the plate (98 x 33 x 16 mm) instead of the detailed mesh -->
+      <collision>
+        <origin xyz="0.0325 0 ${realsense_flange_thickness/2}" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.098 0.033 ${realsense_flange_thickness}"/>
+        </geometry>
+      </collision>
+
+      <!-- mass according to Bambu Studio slicer prediction, 21.2g -->
+      <inertial>
+        <mass value="0.0212"/>
+        <origin xyz="0.0325 0 ${realsense_flange_thickness/2}" rpy="0 0 0"/>
+        <inertia ixx="2.38e-6" ixy="0.0" ixz="0.0" iyy="1.74e-5" iyz="0.0" izz="1.89e-5"/>
+      </inertial>
+    </link>
+
+    <!-- Camera mounting site: centre of the 4-hole pattern, on the OUTER (gripper-side) face.
+         +z points out of the plate, +x along the plate length. The camera attaches to this frame. -->
+    <joint name="${prefix}realsense_flange_camera_site_joint" type="fixed">
+      <origin xyz="${realsense_flange_camera_site_x} 0 ${realsense_flange_thickness}" rpy="0 0 0"/>
+      <parent link="${prefix}realsense_flange_link"/>
+      <child link="${prefix}realsense_flange_camera_site"/>
+    </joint>
+    <link name="${prefix}realsense_flange_camera_site"/>
+  </xacro:macro>
+</robot>
